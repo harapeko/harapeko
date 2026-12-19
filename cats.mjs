@@ -1,15 +1,17 @@
-// node cats.mjs  … 寝床を抜けて黒猫に会いに行く猫 (madobe/visitor.js) と、その猫がいない寝床の絵 (madobe/images/nemuri-N.svg) を作る
+// node cats.mjs  … worker.js が使う madobe/scenes.js を作る。寝床の絵と、そこを抜けて黒猫に会いに行く猫の組 (みんな寝ている + 5匹ぶん)
 // 猫は完全室内飼い。歩くのは窓の内側の窓台だけで、窓の外には出さない
 import fs from 'node:fs'; import path from 'node:path'; import * as C from './pixelcats.js';
-const root = import.meta.dirname, out = path.join(root, 'madobe/images'); fs.mkdirSync(out, { recursive: true });
+const root = import.meta.dirname;
 const CATS = ['mike', 'kuro', 'cream', 'hachiware', 'chatora']; // nemuri/goodnight.svg に並んでいる順
 
 // ---- 寝床。元の絵から1匹ぶんを抜き、足あとを置く
-const bed = fs.readFileSync(path.join(root, 'nemuri/goodnight.svg'), 'utf8'); fs.writeFileSync(path.join(out, 'nemuri.svg'), bed);
+const bed = fs.readFileSync(path.join(root, 'nemuri/goodnight.svg'), 'utf8'); 
 const floor = bed.indexOf('/>', bed.indexOf('<path fill="#cfc3ea"')) + 2, blocks = bed.slice(floor).match(/(?:<path[^>]*\/>)+<g class="z"[^>]*>.*?<\/g>/g);
 if (blocks?.length !== CATS.length || bed.slice(0, floor) + blocks.join('') + '</svg>' !== bed.trim()) throw new Error('goodnight.svg の並びが変わっています');
 const draw = (rows, colors, x, y) => `<g transform="translate(${x} ${y})">${C.colorPaths(rows, colors).map(p => `<path fill="${p.color}" d="${p.d}"/>`).join('')}</g>`;
-CATS.forEach((_, i) => { const x = 8 + i * 32, prints = [[2, 14], [11, 11]].map(([a, b]) => draw(C.PAWPRINT, { D: '#cfc3ea' }, x + a, b)).join(''); fs.writeFileSync(path.join(out, `nemuri-${i}.svg`), bed.slice(0, floor) + blocks.map((b, k) => k === i ? prints : b).join('') + '</svg>'); });
+// 上の絵と1枚にまとめるので、使われていない動き (雨と名前がぶつかる) は外し、上の絵の下に置く
+const place = svg => svg.trim().replace(/\.b\{.*?(?=\.z\{)/s, '').replace('<svg xmlns="http://www.w3.org/2000/svg" width="848" height="96"', '<svg y="359" width="846" height="96"');
+const without = i => { const x = 8 + i * 32, prints = [[2, 14], [11, 11]].map(([a, b]) => draw(C.PAWPRINT, { D: '#cfc3ea' }, x + a, b)).join(''); return bed.slice(0, floor) + blocks.map((b, k) => k === i ? prints : b).join('') + '</svg>'; };
 
 // ---- 窓台を歩く猫。1ドット = 3 (絵は 846×338)。窓枠と雨より手前に描く。部屋の暗さになじむ色にする
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), dim = h => '#' + hex(h).map((v, i) => Math.round(v * .68 + hex('#1c2a40')[i] * .32).toString(16).padStart(2, '0')).join('');
@@ -37,5 +39,6 @@ const walker = cat => { const c = tint(C.coatColors(cat)), part = (rows, x, y) =
   const walk = shadow(2, 13, 16) + part(C.WALK, 0, 0) + g('l1', part(C.LEGS_A, 0, 10)) + g('l2', part(C.LEGS_B, 0, 10)) + face(C.FACE, 10, -4) + g('bk', face(C.BLINK, 10, -4));
   const sit = shadow(1, 16, 14) + g('t1', part(C.TAIL_UP, 12, 9)) + g('t2', part(C.TAIL_DOWN, 12, 9)) + part(BACK_BODY, 0, 10) + part(cat === 'hachiware' ? BACK : C.withMarkings(BACK, cat), 0, 0) + g('hv', draw(C.HEART, tint(C.ITEM_COLORS), 6, -5));
   return `<g class="vis" shape-rendering="crispEdges"><style>${CSS}</style><g class="wx"><g class="wy"><g class="wv"><g transform="scale(${DOT})">${g('fl', walk)}</g></g></g></g><g class="sv"><g transform="translate(${SIT} ${SIT_Y}) scale(${DOT})">${sit}</g></g></g>`; };
-fs.writeFileSync(path.join(root, 'madobe/visitor.js'), `// cats.mjs が作る。窓台を歩いて黒猫に会いに来る猫 (${CATS.join(', ')})\nexport default ${JSON.stringify(CATS.map(walker))};\n`);
+const scenes = [{ bed: place(bed), visitor: '' }, ...CATS.map((cat, i) => ({ bed: place(without(i)), visitor: walker(cat) }))];
+fs.writeFileSync(path.join(root, 'madobe/scenes.js'), `// cats.mjs が作る。みんな寝ている, ${CATS.join(', ')}\nexport default ${JSON.stringify(scenes)};\n`);
 console.log(CATS.map(c => `${c} ${(walker(c).length / 1000).toFixed(1)}KB`).join(' / '));

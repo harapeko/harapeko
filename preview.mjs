@@ -1,17 +1,13 @@
 // README を、公開せずに本物の github.com/<user> のページへ差し込んで見る。
 //   node preview.mjs <README.md>              Chrome で開く。編集したら再読み込みで反映
-//   node preview.mjs <README.md> --visit      下の猫が寝床を抜けて、黒猫に会いに来ている時刻にして見る。開くたび・再読み込みのたびに次の猫になる
 //   node preview.mjs <README.md> --shot <dir> PC / スマホ / ライト / 動きを減らす設定 の画像を保存
 // 差し込みは手元のブラウザの中だけ。GitHub に送るのは、README の本文を Markdown 変換 API に渡す分のみ。
 import { chromium } from 'playwright-core';
 import { execFileSync } from 'node:child_process';
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import madobe, { visitor } from './madobe/worker.js';
+import fs from 'node:fs'; import path from 'node:path';
+import madobe from './madobe/worker.js';
 
-let now; const visit = process.argv.includes('--visit'), memo = path.join(os.tmpdir(), 'harapeko-profile-visit');
-// 前に見た時刻を覚えておき、その次の1時間に来る猫へ進める
-const nextVisit = () => { let t; try { t = Number(fs.readFileSync(memo, 'utf8')); } catch {} now = (Math.floor((t || Date.now()) / 3600000) + 1) * 3600000; while (visitor(now) < 0) now += 60000; fs.writeFileSync(memo, String(now)); };
-const args = process.argv.slice(2).filter(a => a !== '--visit'), shotAt = args.indexOf('--shot');
+const args = process.argv.slice(2), shotAt = args.indexOf('--shot');
 const shotDir = shotAt < 0 ? null : path.resolve(args.splice(shotAt, 2)[1] ?? 'shots');
 const readme = path.resolve(args[0] ?? 'README.md'), root = path.dirname(readme);
 if (!fs.existsSync(readme)) { console.error(`見つかりません: ${readme}`); process.exit(1); }
@@ -48,13 +44,13 @@ async function open(browser, opt) {
     if (!f.startsWith(root + path.sep) || !fs.existsSync(f)) { console.log(`  画像なし: ${rel}`); return r.fulfill({ status: 404 }); }
     loaded.set(rel, fs.statSync(f).size); return r.fulfill({ path: f, contentType: mime[path.extname(f).toLowerCase()] ?? 'application/octet-stream' });
   });
-  // 上の絵は、公開前でも本物の Worker のコードを手元で動かして返す (GitHub は外の画像を camo 経由の URL に書き換える)
+  // 絵は、公開前でも本物の Worker のコードを手元で動かして返す (GitHub は外の画像を camo 経由の URL に書き換える)
   const ASSETS = { fetch: async u => { const f = path.join(import.meta.dirname, 'madobe/images', new URL(u).pathname); return fs.existsSync(f) ? new Response(fs.readFileSync(f)) : new Response(null, { status: 404 }); } };
   const origin = u => u.hostname === 'camo.githubusercontent.com' ? Buffer.from(u.pathname.split('/').at(-1), 'hex').toString() : u.href, HOST = 'https://madobe.harapeko.dev/';
-  await page.route(u => origin(u).startsWith(HOST), async r => { const u = origin(new URL(r.request().url())), res = await madobe.fetch(new Request(u), { ASSETS, now }), body = Buffer.from(await res.arrayBuffer()); if (!res.ok) console.log(`  画像なし: ${u}`); loaded.set(u, body.length); return r.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body }); });
+  await page.route(u => origin(u).startsWith(HOST), async r => { const u = origin(new URL(r.request().url())), res = await madobe.fetch(new Request(u), { ASSETS }), body = Buffer.from(await res.arrayBuffer()); if (!res.ok) console.log(`  画像なし: ${u}`); loaded.set(u, body.length); return r.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body }); });
   // README が出るのは Overview だけ。Repositories や Stars のタブでは何もしない
   const overview = () => { const u = new URL(page.url()); return u.pathname.replace(/\/$/, '').toLowerCase() === `/${user}`.toLowerCase() && ['overview', null].includes(u.searchParams.get('tab')); };
-  const put = async () => { if (!overview()) return; if (visit) nextVisit(); const ok = await page.evaluate(inject, { html: render(), user, raw }); if (!ok) console.log('差し込み先が見つかりません (GitHub のページ構造が変わった可能性)'); };
+  const put = async () => { if (!overview()) return; const ok = await page.evaluate(inject, { html: render(), user, raw }); if (!ok) console.log('差し込み先が見つかりません (GitHub のページ構造が変わった可能性)'); };
   page.on('domcontentloaded', () => put().catch(e => page.isClosed() || console.log(e.message)));
   // タブの行き来はページを読み直さないので、Overview に戻ったときに README がなければ入れ直す
   page.on('framenavigated', f => f === page.mainFrame() && setTimeout(async () => { try { if (overview() && !await page.locator('.profile-readme article').count() && await page.locator('.js-pinned-items-reorder-container').count()) await put(); } catch {} }, 1200));

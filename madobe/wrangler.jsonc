@@ -1,4 +1,4 @@
-// GitHub プロフィールの2枚の絵を返す Worker。公開は wrangler deploy
+// GitHub プロフィールの絵を返す Worker。公開は wrangler deploy
 {
   "name": "madobe",
   "main": "./worker.js",

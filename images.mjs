@@ -18,8 +18,8 @@ const EARS = [
 // 20秒に2回。右耳は2度はじき、左耳は1度。動いていない間は元の絵だけが見える
 const EAR_CSS = '.er,.el{opacity:0}.er{animation:v 20s steps(1) infinite}.el{animation:u 20s steps(1) infinite}@keyframes v{0%{opacity:0}24.9%{opacity:1}27.6%{opacity:0}}@keyframes u{0%{opacity:0}81.9%{opacity:1}83.8%{opacity:0}}.er image+image{transform-origin:578px 132px;animation:er 20s infinite}.el image+image{transform-origin:535px 132px;animation:el 20s infinite}@keyframes er{0%,25%{transform:none}25.4%{transform:rotate(17deg) scale(.93,.96)}25.9%{transform:rotate(-2deg)}26.4%{transform:rotate(13deg) scale(.95,.97)}27.4%,100%{transform:none}}@keyframes el{0%,82%{transform:none}82.5%{transform:rotate(-16deg) scale(.93,.96)}83.6%,100%{transform:none}}@media(prefers-reduced-motion:reduce){.er,.el{display:none}}';
 const ears = list => `<style>${EAR_CSS}</style>` + EARS.map((e, i) => { const [x, y, w, h] = e.box.map(v => v / 2), im = u => `<image x="${x}" y="${y}" width="${w}" height="${h}" href="${u}"/>`; return `<g class="e${e.id}">${im(list[i].back)}${im(list[i].ear)}</g>`; }).join('');
-// <!--visitor--> には、決まった時刻だけ worker.js が窓台を歩く猫を入れる。窓の外ではなく部屋の中なので、雨より手前に置く
-const svg = (webp, parts) => `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><image width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice" href="${webp}"/>${ears(parts)}${RAIN}<!--visitor--></svg>`;
+// <!--visitor--> には、worker.js が窓台を歩く猫を、<!--bed--> には下の寝床を入れる。猫は窓の外ではなく部屋の中なので、雨より手前に置く
+const svg = (webp, parts) => `<svg xmlns="http://www.w3.org/2000/svg" width="846" height="455" viewBox="0 0 846 455"><svg width="846" height="338"><image width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice" href="${webp}"/>${ears(parts)}${RAIN}<!--visitor--></svg><!--bed--></svg>`;
 
 const b = await chromium.launch({ channel: 'chrome', headless: true }), p = await b.newPage(), made = [];
 for (const f of files) { const mime = /png$/i.test(f) ? 'png' : /webp$/i.test(f) ? 'webp' : 'jpeg'; const d = await p.evaluate(async ([u, w, q, EARS, win]) => {
