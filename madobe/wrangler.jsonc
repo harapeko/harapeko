@@ -1,0 +1,8 @@
+// GitHub プロフィールの2枚の絵を返す Worker。公開は wrangler deploy
+{
+  "name": "madobe",
+  "main": "./worker.js",
+  "compatibility_date": "2026-11-28",
+  "assets": { "directory": "./images/", "binding": "ASSETS", "run_worker_first": true },
+  "routes": [{ "pattern": "madobe.harapeko.dev", "custom_domain": true }],
+}
