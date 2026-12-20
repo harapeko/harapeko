@@ -20,8 +20,9 @@ const EAR_CSS = '.er,.el{opacity:0}.er{animation:v 20s steps(1) infinite}.el{ani
 const ears = list => `<style>${EAR_CSS}</style>` + EARS.map((e, i) => { const [x, y, w, h] = e.box.map(v => v / 2), im = u => `<image x="${x}" y="${y}" width="${w}" height="${h}" href="${u}"/>`; return `<g class="e${e.id}">${im(list[i].back)}${im(list[i].ear)}</g>`; }).join('');
 // <!--visitor--> には、worker.js が窓台を歩く猫を、<!--bed--> には下の寝床を入れる。猫は窓の外ではなく部屋の中なので、雨より手前に置く
 // README では同じ絵を2か所に置く。縦横の比が 5:1 より細長い所 (846×96) では寝床 .low だけ、それ以外では窓 .high だけが見える
+// 使わない側は絵の外へずらす。visibility などで隠すと、Safari (iPhone) では動きまで止まる
 const LOW = H / 96;
-const svg = (webp, parts) => `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><style>.low{visibility:hidden}@media(min-aspect-ratio:5/1){.high{visibility:hidden}.low{visibility:visible}}</style><g class="high"><image width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice" href="${webp}"/>${ears(parts)}${RAIN}<!--visitor--></g><g class="low" transform="translate(${((W - W * LOW) / 2).toFixed(3)}) scale(${LOW.toFixed(5)})"><!--bed--></g></svg>`;
+const svg = (webp, parts) => `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><style>.low{transform:translate(0,3000px)}@media(min-aspect-ratio:5/1){.low{transform:none}.high{transform:translate(0,-3000px)}}</style><g class="high"><image width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice" href="${webp}"/>${ears(parts)}${RAIN}<!--visitor--></g><g class="low"><g transform="translate(${((W - W * LOW) / 2).toFixed(3)}) scale(${LOW.toFixed(5)})"><!--bed--></g></g></svg>`;
 
 const b = await chromium.launch({ channel: 'chrome', headless: true }), p = await b.newPage(), made = [];
 for (const f of files) { const mime = /png$/i.test(f) ? 'png' : /webp$/i.test(f) ? 'webp' : 'jpeg'; const d = await p.evaluate(async ([u, w, q, EARS, win]) => {
