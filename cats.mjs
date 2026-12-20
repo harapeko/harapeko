@@ -9,8 +9,8 @@ const bed = fs.readFileSync(path.join(root, 'nemuri/goodnight.svg'), 'utf8');
 const floor = bed.indexOf('/>', bed.indexOf('<path fill="#cfc3ea"')) + 2, blocks = bed.slice(floor).match(/(?:<path[^>]*\/>)+<g class="z"[^>]*>.*?<\/g>/g);
 if (blocks?.length !== CATS.length || bed.slice(0, floor) + blocks.join('') + '</svg>' !== bed.trim()) throw new Error('goodnight.svg の並びが変わっています');
 const draw = (rows, colors, x, y) => `<g transform="translate(${x} ${y})">${C.colorPaths(rows, colors).map(p => `<path fill="${p.color}" d="${p.d}"/>`).join('')}</g>`;
-// 上の絵と1枚にまとめるので、使われていない動き (雨と名前がぶつかる) は外し、上の絵の下に置く
-const place = svg => svg.trim().replace(/\.b\{.*?(?=\.z\{)/s, '').replace('<svg xmlns="http://www.w3.org/2000/svg" width="848" height="96"', '<svg y="359" width="846" height="96"');
+// 上の絵と1枚にまとめるので、使われていない動き (雨と名前がぶつかる) は外す
+const place = svg => svg.trim().replace(/\.b\{.*?(?=\.z\{)/s, '').replace('<svg xmlns="http://www.w3.org/2000/svg" width="848" height="96"', '<svg width="846" height="96"');
 const without = i => { const x = 8 + i * 32, prints = [[2, 14], [11, 11]].map(([a, b]) => draw(C.PAWPRINT, { D: '#cfc3ea' }, x + a, b)).join(''); return bed.slice(0, floor) + blocks.map((b, k) => k === i ? prints : b).join('') + '</svg>'; };
 
 // ---- 窓台を歩く猫。1ドット = 3 (絵は 846×338)。窓枠と雨より手前に描く。部屋の暗さになじむ色にする
